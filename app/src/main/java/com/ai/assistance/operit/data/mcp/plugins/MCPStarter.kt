@@ -78,25 +78,39 @@ class MCPStarter(private val context: Context) {
         return MCPSharedSession.getOrCreateSharedSession(context)
     }
 
-    /** Check if pnpm is installed in terminal */
+    /**
+     * Check if pnpm is installed in terminal.
+     *
+     * Only cache a positive result. Terminal/session startup can fail transiently during
+     * cold start; caching a negative result would prevent later MCP starts from recovering
+     * until the app process is restarted.
+     */
     private suspend fun isPnpmInstalled(): Boolean {
-        if (pnpmInstalled != null) return pnpmInstalled == true
+        if (pnpmInstalled == true) return true
 
         val sessionId = getOrCreateSharedSession()
         if (sessionId == null) {
-            pnpmInstalled = false
+            AppLogger.w(TAG, "Shared terminal session is not ready; pnpm check will be retried")
             return false
         }
 
-        try {
-            val result = terminal.executeCommand(sessionId, "command -v pnpm")
-            val installed = result != null && result.contains("pnpm")
-            pnpmInstalled = installed
-            return installed
+        return try {
+            val result = terminal.executeCommand(
+                sessionId,
+                "if command -v pnpm >/dev/null 2>&1; then printf 'OPERIT_PNPM_PRESENT'; fi"
+            )
+            val installed = result?.contains("OPERIT_PNPM_PRESENT") == true
+            if (installed) {
+                pnpmInstalled = true
+            }
+            installed
         } catch (e: Exception) {
-            AppLogger.e(TAG, "Error checking pnpm installation: ${e.message}")
-            pnpmInstalled = false
-            return false
+            AppLogger.e(
+                TAG,
+                "Error checking pnpm installation; result will not be cached: ${e.message}",
+                e
+            )
+            false
         }
     }
 
