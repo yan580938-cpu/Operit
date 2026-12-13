@@ -292,6 +292,8 @@ class MCPStarter(private val context: Context) {
         // Always detach the plugin from the AI runtime, even when the local bridge is
         // unreachable. The return value still reports whether process termination was confirmed.
         mcpRepository.unregisterToolsForPlugins(listOf(pluginId))
+        // A failed bridge probe does not prove the child process stopped; preserve the
+        // previous running timestamp until process termination has been confirmed.
         mcpLocalServer.updateServerStatus(
             serverId = pluginId,
             errorMessage = if (stopConfirmed) "" else failureDetail,
