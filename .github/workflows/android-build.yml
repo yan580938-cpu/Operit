@@ -14,9 +14,8 @@ on:
           - ':app:assembleClone'
           - ':app:bundleRelease'
   push:
-    branches: [main]
+    branches: [main, ci/build-operit-apk]
     paths:
-      - .github/workflows/android-build.yml
       - .gitmodules
       - .npmrc
       - app/**
